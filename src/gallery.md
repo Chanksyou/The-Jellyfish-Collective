@@ -46,7 +46,19 @@ wide: true
   chips.forEach(chip => chip.addEventListener('click', () => {
     const f = chip.dataset.filter;
     chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
-    items.forEach(it => { it.hidden = f !== 'all' && it.dataset.event !== f; });
+    let vis = 0;
+    items.forEach(it => {
+      const hide = f !== 'all' && it.dataset.event !== f;
+      it.hidden = hide;
+      it.classList.remove('is-refiltered');
+      if (!hide) {
+        it.classList.add('is-in');
+        it.style.setProperty('--stagger', Math.min(vis, 12) * 32 + 'ms');
+        void it.offsetWidth;
+        it.classList.add('is-refiltered');
+        vis++;
+      }
+    });
     window.JellyDrift?.refresh();
   }));
 

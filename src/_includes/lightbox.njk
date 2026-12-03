@@ -10,17 +10,6 @@
 </dialog>
 <script>
 (() => {
-  document.documentElement.classList.add('js');
-
-  // Fade photos up as they drift into view.
-  const reveal = document.querySelectorAll('.photo-grid__item, .photo-row img, .activation-gallery > a');
-  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const io = new IntersectionObserver(entries => entries.forEach(e => {
-      if (e.isIntersecting || e.boundingClientRect.top < 0) { e.target.classList.add('is-in'); io.unobserve(e.target); }
-    }), { rootMargin: '0px 0px -8% 0px' });
-    reveal.forEach(el => { el.classList.add('reveal'); io.observe(el); });
-  }
-
   const box = document.querySelector('.lightbox');
   if (!box || !box.showModal) return;
   const img = box.querySelector('.lightbox__img');
@@ -28,12 +17,17 @@
   const count = box.querySelector('.lightbox__count');
   let items = [], i = 0;
 
-  const show = n => {
+  const show = (n, dir = 0) => {
     i = (n + items.length) % items.length;
     const a = items[i];
-    img.classList.remove('is-loaded');
+    img.classList.remove('is-loaded', 'is-from-right', 'is-from-left');
+    if (dir > 0) img.classList.add('is-from-right');
+    else if (dir < 0) img.classList.add('is-from-left');
+    // Force a paint frame so directional start offset animates smoothly.
+    void img.offsetWidth;
     img.onload = () => img.classList.add('is-loaded');
     img.src = a.getAttribute('href');
+    if (img.complete && img.naturalWidth) img.classList.add('is-loaded');
     img.alt = a.querySelector('img')?.alt || '';
     cap.textContent = a.dataset.caption || '';
     count.textContent = items.length > 1 ? `${i + 1} / ${items.length}` : '';
@@ -46,7 +40,7 @@
     items = list;
     box.showModal();
     document.body.classList.add('has-lightbox');
-    show(n);
+    show(n, 0);
   };
   // Other scripts (the gallery's drift view) open photos through this.
   window.JellyLightbox = { open };
@@ -61,13 +55,13 @@
   });
 
   box.querySelector('.lightbox__close').onclick = () => box.close();
-  box.querySelector('.lightbox__prev').onclick = () => show(i - 1);
-  box.querySelector('.lightbox__next').onclick = () => show(i + 1);
+  box.querySelector('.lightbox__prev').onclick = () => show(i - 1, -1);
+  box.querySelector('.lightbox__next').onclick = () => show(i + 1, 1);
   box.addEventListener('close', () => { document.body.classList.remove('has-lightbox'); img.removeAttribute('src'); });
   box.addEventListener('click', e => { if (e.target === box || e.target.classList.contains('lightbox__stage')) box.close(); });
   box.addEventListener('keydown', e => {
-    if (e.key === 'ArrowRight') show(i + 1);
-    if (e.key === 'ArrowLeft') show(i - 1);
+    if (e.key === 'ArrowRight') show(i + 1, 1);
+    if (e.key === 'ArrowLeft') show(i - 1, -1);
   });
 
   let x0 = null;
@@ -75,7 +69,7 @@
   box.addEventListener('touchend', e => {
     if (x0 === null) return;
     const dx = e.changedTouches[0].clientX - x0;
-    if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
     x0 = null;
   });
 })();
